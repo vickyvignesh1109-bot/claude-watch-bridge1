@@ -1,0 +1,4 @@
+mcp==1.27.0
+starlette==0.47.2
+uvicorn==0.34.0
+requests==2.32.3
