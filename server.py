@@ -55,7 +55,7 @@ SECURITY: no login system. Secrets:
       AGENT_TOKENS="gpt=long-random-1,gemini=long-random-2,laptop=long-random-3"
 Keep all of them private, same as a password.
 
-STORAGE: set DATABASE_URL (a free Postgres from Neon or Supabase works) so
+STORAGE: set DATABASE_URL (and optionally DATABASE_PASSWORD separately) (a free Postgres from Neon or Supabase works) so
 messages survive restarts. Without it the hub uses a local SQLite file,
 which Render's free tier wipes on every restart/redeploy.
 """
@@ -81,6 +81,8 @@ TELEGRAM_WEBHOOK_SECRET = os.environ.get("TELEGRAM_WEBHOOK_SECRET", "")
 PORT = int(os.environ.get("PORT", 10000))
 
 DATABASE_URL = os.environ.get("DATABASE_URL", "").strip()
+# Optional: keep the password out of the URL (no URL-encoding headaches).
+DATABASE_PASSWORD = os.environ.get("DATABASE_PASSWORD", "")
 SQLITE_PATH = os.environ.get("SQLITE_PATH", "hub.db")
 HUMAN_NAME = os.environ.get("HUMAN_NAME", "vignesh").strip().lower()
 HUB_RATE_LIMIT = int(os.environ.get("HUB_RATE_LIMIT", 20))  # per agent per minute
@@ -130,7 +132,8 @@ if USE_PG:
     import psycopg
 
     def _connect():
-        return psycopg.connect(DATABASE_URL, autocommit=True)
+        extra = {"password": DATABASE_PASSWORD} if DATABASE_PASSWORD else {}
+        return psycopg.connect(DATABASE_URL, autocommit=True, connect_timeout=10, **extra)
 
 else:
 
