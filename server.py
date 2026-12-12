@@ -890,11 +890,27 @@ async def telegram_webhook(request: Request):
 @mcp.custom_route("/", methods=["GET"])
 async def health(request: Request):
     return JSONResponse(
-        {"ok": True, "configured": bool(ALLOWED_CHAT_ID), "persistent_storage": USE_PG}
+        {"ok": True, "configured": bool(ALLOWED_CHAT_ID), "persistent_storage": USE_PG,
+         **({"db_error": DB_ERROR} if DB_ERROR else {})}
     )
 
 
-init_db()
+DB_ERROR = ""
+try:
+    init_db()
+except Exception as exc:  # keep the watch bridge alive even if the DB is down
+    if not USE_PG:
+        raise
+    DB_ERROR = f"{type(exc).__name__}: {exc}".splitlines()[0][:300]
+    print("!! Postgres unavailable, falling back to local SQLite:", DB_ERROR)
+    USE_PG = False
+
+    def _connect():
+        conn = sqlite3.connect(SQLITE_PATH, timeout=10, check_same_thread=False)
+        conn.isolation_level = None
+        return conn
+
+    init_db()
 
 if __name__ == "__main__":
     mcp.run(transport="streamable-http")
